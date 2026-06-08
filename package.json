@@ -1,0 +1,19 @@
+{
+  "name": "download-videos",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace backend & npm run dev --workspace frontend",
+    "build": "npm run build --workspace backend && npm run build --workspace frontend",
+    "test": "npm run test --workspace backend && npm run test --workspace frontend",
+    "lint": "npm run lint --workspace backend && npm run lint --workspace frontend",
+    "format": "prettier --write \"{frontend,backend,docs}/**/*.{ts,tsx,js,json,md,css}\" \"README.md\""
+  },
+  "devDependencies": {
+    "prettier": "^3.5.3"
+  }
+}
