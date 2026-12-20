@@ -17,9 +17,11 @@ export function trackActivity(action: Action, platform?: PlatformId, durationMs?
   const os = Platform.OS;
   if (os !== 'ios' && os !== 'android' && os !== 'web') return;
   const version = Constants.expoConfig?.version ?? 'unknown';
+  const nativeBuild = os === 'ios' ? Constants.platform?.ios?.buildNumber : null;
+  const buildNumber = typeof nativeBuild === 'string' && /^[0-9.]{1,20}$/.test(nativeBuild) ? nativeBuild : undefined;
   const appVersion = /^[A-Za-z0-9.+_-]{1,40}$/.test(version) ? version : 'unknown';
   sendTelemetry('/activity', {
-    action, sessionId, os, appVersion,
+    action, sessionId, os, appVersion, buildNumber,
     ...(platform ? { platform } : {}),
     ...(durationMs !== undefined ? { durationMs: Math.min(86400000, Math.max(0, Math.round(durationMs))) } : {}),
   });

@@ -122,7 +122,7 @@ En Axiom, abrir `gato-development-logs` y consultar
 ```apl
 ['gato-development-logs']
 | where event == "mobile.activity" and os == "ios"
-| project _time, action, sessionId, appVersion, platform, durationMs
+| project _time, action, sessionId, appVersion, buildNumber, platform, durationMs
 | sort by _time desc
 ```
 

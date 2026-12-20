@@ -42,6 +42,8 @@ class MobileActivity {
   os!: string;
   @IsString() @Matches(/^[A-Za-z0-9.+_-]{1,40}$/)
   appVersion!: string;
+  @IsOptional() @IsString() @Matches(/^[0-9.]{1,20}$/)
+  buildNumber?: string;
   @IsOptional() @IsIn(['youtube', 'tiktok', 'instagram', 'facebook', 'linkedin', 'vimeo'])
   platform?: string;
   @IsOptional() @IsInt() @Min(0) @Max(86400000)
@@ -74,7 +76,8 @@ export class TelemetryController {
     this.checkRate(request);
     this.diagnostics.emit(event.action === 'download.failure' ? 'warn' : 'info', 'mobile.activity', {
       source: 'mobile', action: event.action, sessionId: event.sessionId, os: event.os,
-      appVersion: event.appVersion, platform: event.platform, durationMs: event.durationMs,
+      appVersion: event.appVersion,
+      buildNumber: event.buildNumber, platform: event.platform, durationMs: event.durationMs,
     });
     return { accepted: true };
   }
