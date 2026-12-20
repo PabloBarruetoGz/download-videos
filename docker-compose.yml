@@ -50,3 +50,20 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
+  telemetry-relay:
+    profiles: ["mobile"]
+    image: node:22-bookworm-slim
+    restart: unless-stopped
+    user: "node"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command: ["node", "/app/telemetry-relay.cjs"]
+    volumes:
+      - ./docker/telemetry-relay.cjs:/app/telemetry-relay.cjs:ro
+    ports:
+      - "${DV_MOBILE_BIND_IP:-127.0.0.1}:4041:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    mem_limit: 128m

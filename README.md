@@ -127,3 +127,9 @@ En Axiom, abrir `gato-development-logs` y consultar
 ```
 
 Los errores JavaScript se registran como `client.failure`. Los cierres nativos de iOS requieren informes de fallos nativos adicionales.
+
+### Conexión de iPhone en la red local
+
+Para desarrollo en una red de confianza, el perfil Compose `mobile` habilita un relay que solo acepta POST de telemetría. Definir `DV_MOBILE_BIND_IP` con la IP privada del Mac y `COMPOSE_PROFILES=mobile` en el archivo local de Compose. La API y la web siguen escuchando en loopback. El relay acepta eventos sin autenticación desde la red local y se debe desactivar al terminar.
+
+En `mobile/.env.local`, configurar `EXPO_PUBLIC_API_URL` con el origen HTTP de esa IP en el puerto 4041 y `EXPO_PUBLIC_TELEMETRY_ALLOW_LAN_HTTP=true`. Reconstruir la app y permitir el acceso a la red local en iOS. Para producción usar HTTPS y omitir la opción HTTP. El Mac y el iPhone deben tener conectividad entre sí.
