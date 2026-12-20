@@ -2,7 +2,12 @@ node_modules
 dist
 coverage
 .env
+.env.*
+!.env.example
 .DS_Store
 backend/bin
-frontend/dist
 *.tsbuildinfo
+reports/
+test-results/
+playwright-report/
+.gato-*

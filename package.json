@@ -11,9 +11,12 @@
     "build": "npm run build --workspace backend && npm run build --workspace frontend",
     "test": "npm run test --workspace backend && npm run test --workspace frontend",
     "lint": "npm run lint --workspace backend && npm run lint --workspace frontend",
-    "format": "prettier --write \"{frontend,backend,docs}/**/*.{ts,tsx,js,json,md,css}\" \"README.md\""
+    "format": "prettier --write \"{frontend,backend,docs}/**/*.{ts,tsx,js,json,md,css}\" \"README.md\"",
+    "typecheck": "npm run build --workspace backend && tsc -b frontend --pretty false",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "prettier": "^3.5.3"
   }
 }

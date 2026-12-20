@@ -19,3 +19,16 @@ describe('UrlValidationService', () => {
     expect(() => service.assertSupportedUrl('not-a-url')).toThrow(BadRequestException);
   });
 });
+
+describe('URL security', () => {
+  const service = new UrlValidationService();
+  it.each([
+    'file://youtube.com/etc/passwd',
+    'https://youtube.com.evil.example/video',
+    'https://user:pass@youtube.com/watch',
+    'https://youtube.com:8443/watch',
+    'http://127.0.0.1/',
+  ])('rejects %s', (url) => {
+    expect(() => service.assertSupportedUrl(url)).toThrow(BadRequestException);
+  });
+});

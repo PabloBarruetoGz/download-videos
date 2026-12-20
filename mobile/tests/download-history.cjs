@@ -1,0 +1,23 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const Module = require('node:module');
+const ts = require('typescript');
+const source = fs.readFileSync(require.resolve('../src/utils/download-history.ts'), 'utf8');
+const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+const loaded = new Module(__filename, module);
+loaded._compile(compiled, __filename);
+const { recoverHistory } = loaded.exports;
+const name = 'gatovideo-instagram-1797708537689-wblks.mp4';
+const facebook = 'gatovideo-facebook-1797708885508-v7tim.mp4';
+const files = [{ name, size: 123 }, { name: facebook, size: 456 }, { name: 'unrelated.mp4', size: 1 }];
+const old = { id: 'old', platform: 'instagram', title: 'Mi video', url: 'https://instagram.com/p/abc',
+  fileUri: 'file:///old-container/Documents/downloads/' + name, createdAt: '2026-12-19T12:00:00Z' };
+const recovered = recoverHistory([old, old], files);
+assert.equal(recovered.length, 2);
+assert.equal(recovered.find(x => x.filename === name).title, 'Mi video');
+assert.equal(recovered.find(x => x.filename === facebook).sizeBytes, 456);
+assert.equal(recovered.some(x => 'fileUri' in x), false);
+assert.equal(recoverHistory([], files).length, 2);
+assert.equal(recoverHistory([{ ...old, filename: '../../secret.mp4', fileUri: 'file:///x/evil%2Fsecret.mp4' }], []).length, 0);
+assert.equal(recoverHistory(recovered, files).length, 2);
+console.log('PASS: migration, recovery, deduplication and safe filenames');

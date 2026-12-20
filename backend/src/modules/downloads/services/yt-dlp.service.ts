@@ -1,68 +1,67 @@
-import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Diagnostics, errorDetails } from '../../../observability/diagnostics';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { Readable } from 'node:stream';
 
 @Injectable()
 export class YtDlpService {
-  private readonly logger = new Logger(YtDlpService.name);
-  private readonly binaryPath: string;
-  private readonly downloadUrl: string;
 
-  constructor(private readonly configService: ConfigService) {
-    this.binaryPath = resolve(this.configService.get<string>('downloader.binaryPath')!);
-    this.downloadUrl = this.configService.get<string>('downloader.downloadUrl')!;
-  }
+  constructor(private readonly config: ConfigService, @Optional() private readonly diagnostics?: Diagnostics) {}
 
-  async createMp4Stream(url: string): Promise<Readable> {
-    await this.ensureBinary();
-
-    const process = spawn(this.binaryPath, [
-      url,
-      '-o',
-      '-',
-      '-f',
-      'best[ext=mp4]/best',
-      '--no-warnings',
-      '--no-check-certificates',
-      '--referer',
-      'https://www.instagram.com/',
-    ]);
-
-    process.stderr.on('data', (chunk: Buffer) => {
-      this.logger.warn(chunk.toString().trim());
+  download(url: string, outputTemplate: string, signal: AbortSignal): Promise<void> {
+    const binary = this.config.getOrThrow<string>('downloader.binaryPath');
+    const maxBytes = this.config.getOrThrow<number>('downloader.maxBytes');
+    const timeoutMs = this.config.getOrThrow<number>('downloader.timeoutMs');
+    return new Promise((resolve, reject) => {
+      const child = spawn(binary, [
+        '--ignore-config', '--no-playlist', '--no-progress', '--no-warnings',
+        '--no-overwrites', '--max-filesize', String(maxBytes),
+        '--js-runtimes', 'node',
+        '-f', 'bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]',
+        '--merge-output-format', 'mp4', '--remux-video', 'mp4',
+        '-o', outputTemplate, '--', url,
+      ], { stdio: ['ignore', 'ignore', 'pipe'] });
+      let aborted = false;
+      let timedOut = false;
+      let stderr = '';
+      let killTimer: NodeJS.Timeout | undefined;
+      const stop = () => {
+        aborted = true;
+        child.kill('SIGTERM');
+        killTimer ??= setTimeout(() => child.kill('SIGKILL'), 3000);
+      };
+      const timer = setTimeout(() => { timedOut = true; stop(); }, timeoutMs);
+      signal.addEventListener('abort', stop, { once: true });
+      if (signal.aborted) stop();
+      // Keep a bounded tail for classification only. Never send raw extractor output.
+      child.stderr.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString()).slice(-16384); });
+      const cleanup = () => {
+        clearTimeout(timer);
+        if (killTimer) clearTimeout(killTimer);
+        signal.removeEventListener('abort', stop);
+      };
+      child.once('error', (error) => {
+        cleanup();
+        this.diagnostics?.emit('error', 'extractor.spawn_failed', errorDetails(error));
+        reject(new ServiceUnavailableException('El descargador no está disponible.'));
+      });
+      child.once('close', (code) => {
+        cleanup();
+        if (code === 0 && !aborted) resolve();
+        else {
+          const reason = timedOut ? 'timeout' : aborted ? 'cancelled' :
+            /sign in|login|private|members.only|age.restrict/i.test(stderr) ? 'access_restricted' :
+            /unsupported url|not supported/i.test(stderr) ? 'unsupported' :
+            /timed out|connection|network|unable to download/i.test(stderr) ? 'network' :
+            /ffmpeg|ffprobe/i.test(stderr) ? 'media_tools' : 'extractor_error';
+          this.diagnostics?.emit(aborted && !timedOut ? 'info' : 'error', 'extractor.failed', {
+            exitCode: code ?? -1, reason,
+          });
+          reject(new ServiceUnavailableException(
+            aborted ? 'Descarga cancelada o tiempo agotado.' : 'No se pudo descargar este video en MP4.',
+          ));
+        }
+      });
     });
-
-    process.on('error', (error) => {
-      this.logger.error(error.message, error.stack);
-    });
-
-    return process.stdout;
-  }
-
-  private async ensureBinary(): Promise<void> {
-    if (existsSync(this.binaryPath) && !this.isPythonShim(this.binaryPath)) {
-      return;
-    }
-
-    mkdirSync(dirname(this.binaryPath), { recursive: true });
-    this.logger.log('Downloading yt-dlp binary');
-
-    const response = await fetch(this.downloadUrl);
-    if (!response.ok) {
-      throw new ServiceUnavailableException(`No se pudo descargar yt-dlp (${response.status})`);
-    }
-
-    writeFileSync(this.binaryPath, Buffer.from(await response.arrayBuffer()), { mode: 0o755 });
-  }
-
-  private isPythonShim(path: string): boolean {
-    try {
-      return readFileSync(path, 'utf8').slice(0, 80).includes('/usr/bin/env python');
-    } catch {
-      return false;
-    }
   }
 }

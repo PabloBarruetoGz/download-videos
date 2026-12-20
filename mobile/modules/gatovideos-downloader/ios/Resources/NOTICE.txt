@@ -1,0 +1,6 @@
+YouTube JavaScript solver
+Source: https://github.com/yt-dlp/ejs
+Version: 0.9.0
+Files are unmodified from the locally installed yt-dlp-ejs package.
+The bundled library includes astring (MIT) and meriyah (ISC).
+Their copyright and license notices are included in the library header.
